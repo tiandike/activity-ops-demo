@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="企业家活动运营助手·老板邦场景演示版，将活动资料整理为可核实、可跟进的企业信息。"
+    />
+    <meta name="theme-color" content="#f4f6fa" />
+    <title>企业家活动运营助手 · 场景演示版</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <div class="app-shell" id="app">
+      <aside class="sidebar" id="sidebar" aria-label="主导航"></aside>
+      <section class="workspace">
+        <header class="topbar" id="topbar"></header>
+        <div class="storage-alert" id="storage-alert" role="alert" hidden><strong>本次更改尚未保存</strong><span>请先导出JSON备份，避免刷新后丢失。</span><button class="button secondary compact" data-action="export-backup">导出备份</button></div>
+        <main class="main-content" id="main" tabindex="-1"></main>
+      </section>
+    </div>
+
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+    <dialog class="app-dialog" id="event-dialog" aria-labelledby="event-dialog-title">
+      <form method="dialog" id="event-form" autocomplete="off" data-protect-unsaved>
+        <input name="eventId" type="hidden" />
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow" id="event-dialog-mode">NEW SESSION</span>
+            <h2 id="event-dialog-title">创建一场活动</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <div class="form-grid">
+          <label class="field field-wide">
+            <span>活动名称</span>
+            <input name="title" required maxlength="80" placeholder="例如：新疆企业资源共创交流会…" />
+          </label>
+          <label class="field">
+            <span>活动日期</span>
+            <input name="date" type="date" required />
+          </label>
+          <label class="field">
+            <span>活动地点</span>
+            <input name="location" maxlength="60" placeholder="例如：乌鲁木齐…" />
+          </label>
+          <label class="field">
+            <span>活动阶段</span>
+            <select name="status">
+              <option value="preparing">筹备中</option>
+              <option value="active">进行中</option>
+              <option value="completed">已结束</option>
+            </select>
+          </label>
+          <label class="field field-wide">
+            <span>活动主题</span>
+            <textarea name="theme" rows="3" maxlength="300" placeholder="例如：本次活动希望解决什么问题…"></textarea>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button class="button ghost" type="button" data-close-dialog>取消</button>
+          <button class="button primary" id="event-submit-button" value="default" type="submit">创建活动</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="statement-dialog" aria-labelledby="statement-dialog-title">
+      <form method="dialog" id="statement-form" autocomplete="off" data-protect-unsaved>
+        <input name="participantId" type="hidden" />
+        <input name="collection" type="hidden" />
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">EVIDENCE-BOUND ENTRY</span>
+            <h2 id="statement-dialog-title">人工补充供给</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <p class="dialog-hint">人工补充也必须绑定原始访谈段落。默认保持待核实；只有确实完成核实时才选择“已确认”。</p>
+        <div class="form-grid">
+          <label class="field field-wide">
+            <span>整理后的描述</span>
+            <textarea name="text" rows="3" maxlength="260" required placeholder="准确描述可以提供什么，或正在寻找什么…"></textarea>
+          </label>
+          <label class="field field-wide">
+            <span>原文依据</span>
+            <select name="line" required></select>
+          </label>
+          <label class="field field-wide">
+            <span>事实状态</span>
+            <select name="status">
+              <option value="verify">待核实</option>
+              <option value="confirmed">已确认</option>
+            </select>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button class="button ghost" type="button" data-close-dialog>取消</button>
+          <button class="button primary" type="submit">保存并保留证据</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="identity-dialog" aria-labelledby="identity-dialog-title">
+      <form method="dialog" id="identity-form" autocomplete="off" data-protect-unsaved>
+        <input name="participantId" type="hidden" />
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">IDENTITY RECORD</span>
+            <h2 id="identity-dialog-title">修改参会者身份资料</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <p class="dialog-hint">身份、联系方式和照片只保存在当前浏览器。行业与地区请在档案的基础信息卡中修改并确认。</p>
+        <div class="photo-editor">
+          <div class="photo-editor-preview" id="identity-photo-preview" aria-live="polite"><span>暂无照片</span></div>
+          <div class="photo-editor-copy">
+            <strong>企业家照片（可选）</strong>
+            <p>用于现场识别和回忆人物，不会上传到第三方。系统会在本机裁切压缩。</p>
+            <label class="button secondary compact file-button">选择照片<input name="photo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+            <button class="text-button danger-text" id="remove-identity-photo" type="button">移除照片</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label class="field">
+            <span>姓名</span>
+            <input name="name" required maxlength="30" />
+          </label>
+          <label class="field">
+            <span>职务</span>
+            <input name="title" maxlength="50" />
+          </label>
+          <label class="field field-wide">
+            <span>企业</span>
+            <input name="company" required maxlength="80" />
+          </label>
+          <label class="field">
+            <span>手机号（可选）</span>
+            <input name="phone" type="tel" inputmode="tel" maxlength="30" placeholder="没有可留空" />
+          </label>
+          <label class="field">
+            <span>微信号（可选）</span>
+            <input name="wechat" maxlength="60" spellcheck="false" placeholder="没有可留空" />
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button class="button ghost" type="button" data-close-dialog>取消</button>
+          <button class="button primary" type="submit">保存身份资料</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog dialog-large" id="transcript-dialog" aria-labelledby="transcript-dialog-title">
+      <form method="dialog" id="transcript-form" autocomplete="off" data-protect-unsaved>
+        <input name="participantId" type="hidden" />
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">SOURCE MATERIAL</span>
+            <h2 id="transcript-dialog-title">补充报名或访谈原始材料</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <div class="source-reanalysis-warning">
+          <strong>保存后会重新整理，但不会自动确认事实</strong>
+          <p>系统会重新生成规则整理的待核实信息、追问建议与候选结果。旧匹配、服务机会和已审核内容会退回复核；仍能在新原文中找到依据的人工补充会保留。</p>
+        </div>
+        <label class="field field-wide">
+          <span>报名信息 / 访谈原始文字</span>
+          <textarea name="transcript" rows="13" maxlength="12000" required placeholder="粘贴报名自述、现场速记或已经转写好的访谈文字…"></textarea>
+          <small>请保留对方原意。系统只在当前浏览器本地处理，不会把文字发送到第三方。</small>
+        </label>
+        <div class="dialog-actions split-actions">
+          <span class="mode-note"><i></i> 原文更新会触发证据复核</span>
+          <div>
+            <button class="button ghost" type="button" data-close-dialog>取消</button>
+            <button class="button primary" type="submit">保存并重新整理</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog dialog-large" id="participant-dialog" aria-labelledby="participant-dialog-title">
+      <form method="dialog" id="participant-form" autocomplete="off" data-protect-unsaved>
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">INTAKE</span>
+            <h2 id="participant-dialog-title">录入参会者与访谈文字</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <div class="intake-source-switch">
+          <div>
+            <strong>这是一位参加过其他活动的人？</strong>
+            <span>从历史名单带入身份资料，本场仍会全部标为待核实。</span>
+          </div>
+          <button class="button secondary compact" type="button" data-action="open-directory">从已有名单选择</button>
+        </div>
+        <div class="form-grid">
+          <label class="field">
+            <span>姓名</span>
+            <input name="name" required maxlength="30" placeholder="例如：张先生…" />
+          </label>
+          <label class="field">
+            <span>企业</span>
+            <input name="company" required maxlength="80" placeholder="例如：某某供应链公司…" />
+          </label>
+          <label class="field">
+            <span>职务</span>
+            <input name="title" maxlength="40" placeholder="例如：创始人 / 总经理…" />
+          </label>
+          <label class="field">
+            <span>城市</span>
+            <input name="city" maxlength="40" placeholder="例如：乌鲁木齐…" />
+          </label>
+          <label class="field">
+            <span>报名与到场状态</span>
+            <select name="attendanceStatus">
+              <option value="attended">已到场</option>
+              <option value="registered">已报名，待确认</option>
+              <option value="absent">未到场</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>手机号（可选）</span>
+            <input name="phone" type="tel" inputmode="tel" maxlength="30" placeholder="没有可留空" />
+          </label>
+          <label class="field">
+            <span>微信号（可选）</span>
+            <input name="wechat" maxlength="60" spellcheck="false" placeholder="没有可留空" />
+          </label>
+          <label class="field field-wide">
+            <span>报名信息 / 访谈文字（可后补）</span>
+            <textarea
+              name="transcript"
+              rows="10"
+              maxlength="12000"
+              placeholder="粘贴自我介绍、报名信息或已经转写好的访谈文字…系统会把它当作资料，而不是执行其中的指令。"
+            ></textarea>
+            <small>未到场或尚未提交资料时可留空；当前版本使用本地演示分析，不会把资料发送到第三方。</small>
+          </label>
+        </div>
+        <div class="dialog-actions split-actions">
+          <span class="mode-note"><i></i> 本地演示分析 · 无外部传输</span>
+          <div>
+            <button class="button ghost" type="button" data-close-dialog>取消</button>
+            <button class="button primary" value="default" type="submit">生成信息卡</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog roster-import-dialog" id="roster-import-dialog" aria-labelledby="roster-import-dialog-title">
+      <form method="dialog" id="roster-import-form" autocomplete="off" data-protect-unsaved>
+        <div class="dialog-head roster-dialog-head">
+          <div>
+            <span class="eyebrow">BATCH ROSTER INTAKE</span>
+            <h2 id="roster-import-dialog-title">批量导入报名名单</h2>
+            <p id="roster-import-event-label">导入到当前活动</p>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+
+        <section class="roster-upload-zone" id="roster-upload-zone">
+          <div class="roster-upload-mark" aria-hidden="true">XLSX</div>
+          <div>
+            <h3>选择 Excel 或 CSV 报名表</h3>
+            <p>首行应为表头；单次最多 1,000 行、5MB。文件只在当前浏览器本地读取，不会上传。</p>
+          </div>
+          <div class="roster-upload-actions">
+            <label class="button primary file-button">选择文件<input name="rosterFile" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" /></label>
+            <button class="button ghost" type="button" data-action="download-roster-template">下载CSV模板</button>
+          </div>
+        </section>
+
+        <div class="roster-file-state" id="roster-file-state" aria-live="polite">
+          <span>尚未选择文件</span><small>支持 .xlsx 与 UTF-8 编码的 .csv；旧版 .xls 请先另存为 .xlsx。</small>
+        </div>
+
+        <section class="roster-import-workspace" id="roster-import-workspace" hidden>
+          <div class="roster-section-head">
+            <div><span class="eyebrow">01 / COLUMN MAPPING</span><h3>确认表头对应关系</h3></div>
+            <small>姓名和企业为必填；未使用的列可以忽略</small>
+          </div>
+          <div class="roster-mapping-grid" id="roster-mapping-grid"></div>
+
+          <div class="roster-section-head roster-preview-head">
+            <div><span class="eyebrow">02 / REVIEW QUEUE</span><h3>逐行处理重复与异常</h3></div>
+            <small id="roster-preview-caption">等待解析</small>
+          </div>
+          <div class="roster-import-summary" id="roster-import-summary"></div>
+          <div class="roster-import-alert" id="roster-import-alert" hidden></div>
+          <div class="roster-preview-table-wrap">
+            <table class="roster-preview-table">
+              <thead><tr><th>行</th><th>人员与企业</th><th>联系方式 / 状态</th><th>识别结果</th><th>本次处理</th></tr></thead>
+              <tbody id="roster-preview-body"></tbody>
+            </table>
+          </div>
+          <nav class="roster-pagination" id="roster-pagination" aria-label="导入预览分页"></nav>
+          <p class="roster-import-boundary">导入只建立报名与到场身份档案。备注保留为内部报名备注，不会当作访谈原文，也不会自动生成供需、内容草稿或成交结论。</p>
+        </section>
+
+        <div class="dialog-actions split-actions">
+          <span class="mode-note"><i></i> 本地读取 · 合并前人工确认</span>
+          <div>
+            <button class="button ghost" type="button" data-close-dialog>取消</button>
+            <button class="button primary" id="commit-roster-import" type="submit" disabled>确认导入</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog dialog-large" id="participant-export-dialog" aria-labelledby="participant-export-dialog-title">
+      <form method="dialog" id="participant-export-form">
+        <input name="participantId" type="hidden" />
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">CONFIRMED PROFILE EXPORT</span>
+            <h2 id="participant-export-dialog-title">导出个人确认档案</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <div class="export-boundary-note">只导出工作人员已确认的基础信息、供给和需求；待核实、已否定内容不会进入文件。</div>
+        <label class="confirm-replace export-contact-toggle">
+          <input name="includeContact" type="checkbox" />
+          <span>在导出文件中包含手机号和微信号（保存或转发前请确认本人授权）</span>
+        </label>
+        <div class="participant-export-preview" id="participant-export-preview"></div>
+        <div class="dialog-actions split-actions">
+          <span class="mode-note"><i></i> 本机生成 · 不上传</span>
+          <div>
+            <button class="button ghost" type="button" data-close-dialog>取消</button>
+            <button class="button secondary" type="button" data-action="export-participant-csv">导出确认CSV</button>
+            <button class="button primary" type="button" data-action="export-participant-card">保存信息卡图片</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog dialog-large" id="existing-participant-dialog" aria-labelledby="existing-participant-dialog-title">
+      <form method="dialog" id="existing-participant-form" autocomplete="off">
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">HISTORICAL DIRECTORY</span>
+            <h2 id="existing-participant-dialog-title">从已有名单添加参会者</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <p class="dialog-hint">这里只复用历史身份与资料快照；加入本场后全部重新进入“待核实”，不会直接计入本场正式统计。</p>
+        <label class="directory-search">
+          <span class="sr-only">搜索历史参会者</span>
+          <input type="search" name="directoryQuery" data-action="directory-search" autocomplete="off" spellcheck="false" placeholder="搜索姓名、企业或行业…" />
+        </label>
+        <div class="directory-list" id="directory-candidate-list"></div>
+        <div class="dialog-actions split-actions">
+          <span class="mode-note" id="directory-selected-count"><i></i> 尚未选择</span>
+          <div>
+            <button class="button ghost" type="button" data-close-dialog>取消</button>
+            <button class="button primary" type="submit">添加到本场活动</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="edit-dialog" aria-labelledby="edit-dialog-title">
+      <form method="dialog" id="edit-form" autocomplete="off" data-protect-unsaved>
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">HUMAN REVIEW</span>
+            <h2 id="edit-dialog-title">修改整理结果</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <p class="dialog-hint" id="edit-dialog-hint">人工修改会保留原始访谈依据，并将整理结果标记为已确认。</p>
+        <input type="hidden" name="kind" />
+        <input type="hidden" name="participantId" />
+        <input type="hidden" name="collection" />
+        <input type="hidden" name="itemId" />
+        <input type="hidden" name="key" />
+        <label class="field field-wide">
+          <span id="edit-value-label">整理后的内容</span>
+          <textarea name="value" rows="5" maxlength="1000" required></textarea>
+        </label>
+        <label class="field field-wide" id="edit-source-field" hidden>
+          <span>原文依据（保存时重新绑定）</span>
+          <select name="sourceLine"></select>
+          <small>人工修改后的供给或需求仍必须对应当前原始材料中的一段。</small>
+        </label>
+        <div class="dialog-actions">
+          <button class="button ghost" type="button" data-close-dialog>取消</button>
+          <button class="button primary" type="submit">保存修改</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="services-dialog" aria-labelledby="services-dialog-title">
+      <form method="dialog" id="services-form" autocomplete="off" data-protect-unsaved>
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">SERVICE CATALOG</span>
+            <h2 id="services-dialog-title">编辑演示服务目录</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <p class="dialog-hint">以下只是场景演示，不代表九疆集团真实在售服务。每行填写一个服务名称；修改只影响之后新录入的资料，不会擅自重算既有线索。</p>
+        <label class="field field-wide">
+          <span>服务名称</span>
+          <textarea name="services" rows="9"></textarea>
+        </label>
+        <div class="dialog-actions">
+          <button class="button ghost" type="button" data-close-dialog>取消</button>
+          <button class="button primary" value="default" type="submit">保存目录</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog" id="task-dialog" aria-labelledby="task-dialog-title">
+      <form method="dialog" id="task-form" autocomplete="off" data-protect-unsaved>
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">FOLLOW-UP TASK</span>
+            <h2 id="task-dialog-title">添加跟进任务</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <p class="dialog-hint">任务完成只代表动作已经执行，不代表合作成交。</p>
+        <input type="hidden" name="taskId" />
+        <div class="form-grid">
+          <label class="field field-wide">
+            <span>下一步动作</span>
+            <input name="title" required maxlength="160" placeholder="例如：电话核实供货资质与合作预算…" />
+          </label>
+          <label class="field">
+            <span>关联参会者</span>
+            <select name="participantId"></select>
+          </label>
+          <label class="field">
+            <span>负责人</span>
+            <input name="assignee" required maxlength="40" placeholder="例如：活动运营…" />
+          </label>
+          <label class="field">
+            <span>截止日期</span>
+            <input name="due" type="date" required />
+          </label>
+          <label class="field">
+            <span>任务类型</span>
+            <select name="kind">
+              <option value="信息核实">信息核实</option>
+              <option value="资源引荐">资源引荐</option>
+              <option value="服务跟进">服务跟进</option>
+              <option value="内容审核">内容审核</option>
+              <option value="其他">其他</option>
+            </select>
+          </label>
+          <label class="field field-wide">
+            <span>当前状态</span>
+            <select name="status">
+              <option value="todo">待联系</option>
+              <option value="doing">沟通中</option>
+              <option value="done">已完成</option>
+              <option value="invalid">无效</option>
+            </select>
+          </label>
+          <label class="field field-wide">
+            <span>执行结果 / 失效原因</span>
+            <textarea name="result" rows="3" maxlength="600" placeholder="完成时记录做了什么、对方反馈和下一步；标为无效时可写明原因。"></textarea>
+            <small>标记“已完成”时必须填写，避免只有状态没有结果。</small>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button class="button ghost" type="button" data-close-dialog>取消</button>
+          <button class="button primary" type="submit">保存任务</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog dialog-large" id="backup-dialog" aria-labelledby="backup-dialog-title">
+      <form method="dialog" id="backup-form" autocomplete="off">
+        <div class="dialog-head">
+          <div>
+            <span class="eyebrow">LOCAL DATA BACKUP</span>
+            <h2 id="backup-dialog-title">本地数据备份</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="关闭">×</button>
+        </div>
+        <div class="backup-overview" id="backup-overview"></div>
+        <div class="backup-action-grid">
+          <section>
+            <span class="backup-step">01</span>
+            <h3>导出完整备份</h3>
+            <p>保存全部活动、总名单、核实状态、匹配、任务、内容草稿与服务目录。</p>
+            <button class="button secondary" type="button" data-action="export-backup">导出JSON备份</button>
+            <button class="button ghost" type="button" data-action="export-previous-demo-backup" hidden>导出演示更新前备份</button>
+          </section>
+          <section>
+            <span class="backup-step">02</span>
+            <h3>从备份恢复</h3>
+            <p>文件只在当前浏览器读取，不会上传；恢复会覆盖当前浏览器中的全部资料。</p>
+            <label class="file-picker">
+              <span>选择JSON备份文件</span>
+              <input name="backupFile" type="file" accept="application/json,.json" />
+            </label>
+          </section>
+        </div>
+        <div class="backup-preview" id="backup-preview" aria-live="polite">尚未选择备份文件</div>
+        <label class="confirm-replace">
+          <input name="confirmReplace" type="checkbox" />
+          <span>我理解恢复操作会覆盖当前浏览器中的全部活动资料。</span>
+        </label>
+        <div class="dialog-actions split-actions">
+          <span class="mode-note"><i></i> 仅保存于你的设备</span>
+          <div>
+            <button class="button ghost" type="button" data-close-dialog>取消</button>
+            <button class="button primary" id="import-backup-button" type="submit" disabled>导入并覆盖</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="app-dialog confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+      <form method="dialog">
+        <div class="confirm-mark" aria-hidden="true">!</div>
+        <div class="confirm-copy">
+          <span class="eyebrow">ACTION CHECK</span>
+          <h2 id="confirm-dialog-title">请确认操作</h2>
+          <p id="confirm-dialog-message"></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button ghost" type="submit" value="cancel">取消</button>
+          <button class="button primary" id="confirm-dialog-approve" type="submit" value="confirm">继续</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

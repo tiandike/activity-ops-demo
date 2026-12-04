@@ -1,0 +1,20 @@
+{
+  "name": "bossbang-activity-ops-v0.1",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server.mjs",
+    "test": "node test.mjs && node ui-regression-test.mjs",
+    "test:server": "node server-test.mjs",
+    "test:manual-kit": "node manual-test-kit/verify.mjs",
+    "check": "node --check src/app.js && node --check src/data.js && node --check src/analysis.js && node --check src/roster-import.js && node --check src/profile-card.js && node --check src/excel-loader.js && node --check build.mjs && node --check server.mjs"
+  },
+  "dependencies": {
+    "read-excel-file": "^9.3.12"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
